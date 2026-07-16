@@ -172,13 +172,14 @@ Required secrets:
 
 | Secret | Description |
 |--------|-------------|
-| `MONITORING_SERVER_HOST` | Monitoring server host/IP (e.g. `45.151.30.146`) |
+| `MONITORING_SERVER_HOST` | Monitoring server host/IP (e.g. `203.0.113.12`) |
 | `MONITORING_SERVER_USER` | SSH username on monitoring server (e.g. `user1`) |
 | `MONITORING_SERVER_SSH_KEY` | Private SSH key with sudo access for `/var/www/crossposter` |
+| `CROSSPOSTER_ORIGIN_IP` | Backend origin IP the nginx site proxies to. The committed `deploy/nginx/crossposter-site.conf` ships a non-routable placeholder (`203.0.113.10`); the deploy workflow rewrites it to this value before installing the config. |
 
 ### DNS Setup
 
-- Add A record: `crossposter` -> monitoring server IP (`45.151.30.146`) as DNS-only
+- Add A record: `crossposter` -> monitoring server IP (`203.0.113.12`) as DNS-only
 
 ### Key Files
 

@@ -111,6 +111,24 @@ jobs:
             sudo -n chmod +x /tmp/crossposter-frontend/deploy/scripts/setup-crossposter-letsencrypt.sh
             sudo -n /tmp/crossposter-frontend/deploy/scripts/setup-crossposter-letsencrypt.sh
 
+            # Render the backend origin IP into the nginx config. The committed
+            # config ships a non-routable placeholder (203.0.113.10); the real
+            # origin IP comes from the CROSSPOSTER_ORIGIN_IP secret and is only
+            # ever written to the server's /etc/nginx, never to the repo. This
+            # runs before the copy below so a missing secret fails the deploy
+            # loudly without touching the live /etc/nginx/conf.d config.
+            ORIGIN_IP="${{ secrets.CROSSPOSTER_ORIGIN_IP }}"
+            if [ -z "${ORIGIN_IP}" ]; then
+              echo "ERROR: CROSSPOSTER_ORIGIN_IP secret is not set."
+              echo "Set it (repo Settings > Secrets and variables > Actions) to the backend origin server IP."
+              exit 1
+            fi
+            sed -i "s/203\.0\.113\.10/${ORIGIN_IP}/g" /tmp/crossposter-frontend/deploy/nginx/crossposter-site.conf
+            if grep -q "203.0.113.10" /tmp/crossposter-frontend/deploy/nginx/crossposter-site.conf; then
+              echo "ERROR: backend origin placeholder still present after substitution."
+              exit 1
+            fi
+
             sudo -n cp /tmp/crossposter-frontend/deploy/nginx/crossposter-site.conf /etc/nginx/conf.d/crossposter-site.conf
             sudo -n nginx -t
             sudo -n systemctl reload nginx
