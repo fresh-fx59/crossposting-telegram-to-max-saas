@@ -29,7 +29,7 @@ def test_parse_command_without_arg() -> None:
 
 
 def test_parse_command_with_bot_mention_and_arg() -> None:
-    command, arg = parse_command("/pay@iron_lady_assistant_bot annual")
+    command, arg = parse_command("/pay@your_bot annual")
     assert command == "/pay"
     assert arg == "annual"
 
