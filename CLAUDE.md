@@ -13,7 +13,7 @@ Live at: https://crossposter.aiengineerhelper.com/
 - **Backend**: FastAPI (Python 3.11) with async SQLAlchemy + PostgreSQL 17
 - **Frontend**: React 18 + TypeScript + Material UI, built with Vite
 - **Reverse Proxy**: Traefik v3.3 with file-based provider (not Docker provider)
-- **Deployment**: Docker Compose on Ubuntu server behind Cloudflare
+- **Deployment**: backend, Postgres and the Max API emulator run in Docker Compose on the production server; the built frontend is static files served by nginx on the monitoring server, which terminates TLS and proxies `/api`, `/auth`, `/webhook`, `/health` to the backend origin
 
 ## Development
 
@@ -30,13 +30,17 @@ Deployment path: `~/crossposting-telegram-to-max-saas/`
 Traefik runs as a shared reverse proxy in `~/traefik/` (separate from the app). The `traefik/` directory in this repo contains reference configs the user copies to the server once.
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d --build backend postgres max-api-emulator
 ```
 
-Key production files (not in git): `.env` (secrets).
-Key production files (in git): `docker-compose.prod.yml`, `traefik/` (reference Traefik configs).
+The production server does not run the `frontend` service; CI removes the `crossposter-frontend` container.
 
-CI/CD: GitHub Actions (`.github/workflows/deploy.yml`) does `git pull` + `docker compose up --build`. Only needs 3 secrets: `SSH_PRIVATE_KEY`, `SERVER_IP`, `DEPLOY_USER`.
+Key production files (not in git): `.env` (secrets).
+Key production files (in git): `docker-compose.prod.yml`, `traefik/` (reference Traefik configs), `deploy/` (nginx config and Let's Encrypt script for the monitoring server).
+
+CI/CD: two GitHub Actions workflows run on push to `main`.
+- `.github/workflows/deploy.yml` (backend): `git pull` + `docker compose up --build` for `backend postgres max-api-emulator` on the production server. Secrets: `SSH_PRIVATE_KEY`, `SERVER_IP`, `DEPLOY_USER`.
+- `.github/workflows/deploy-frontend-monitoring.yml` (frontend): builds `frontend/` and copies `dist/` to `/var/www/crossposter` on the monitoring server, with `deploy/nginx/crossposter-site.conf`. Secrets: `MONITORING_SERVER_HOST`, `MONITORING_SERVER_USER`, `MONITORING_SERVER_SSH_KEY`, `CROSSPOSTER_ORIGIN_IP`; optional `CLOUDFLARE_TURNSTILE_SITE_KEY`.
 
 ## Architecture
 
@@ -44,7 +48,7 @@ CI/CD: GitHub Actions (`.github/workflows/deploy.yml`) does `git pull` + `docker
 - `/api/*`, `/auth/*`, `/webhook/*`, `/health` → backend (FastAPI on port 8000)
 - `/` (catch-all, priority 1) → frontend (nginx on port 80)
 
-**Frontend build**: `VITE_API_URL` is baked at Docker build time via `ARG` in `frontend/Dockerfile`. The API client (`frontend/src/services/api.ts`) uses this as the axios `baseURL`.
+**Frontend build**: `VITE_API_URL` is baked in at build time (`ARG` in `frontend/Dockerfile` for local Docker builds). The production monitoring workflow runs `npm run build` without it, so the API client (`frontend/src/services/api.ts`) falls back to an empty `baseURL` (same origin).
 
 **Backend config**: Pydantic Settings loads from `.env` file. `JWT_SECRET_KEY` and `ENCRYPTION_KEY` have `min_length=32` validation.
 
